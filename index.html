@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Command Web App</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Voice Command Web App</h1>
+            <p>Click the microphone and speak your commands</p>
+        </header>
+        
+        <main>
+            <div class="voice-control">
+                <button id="micButton" class="mic-button" aria-label="Start voice recognition">
+                    <svg class="mic-icon" viewBox="0 0 24 24" width="32" height="32">
+                        <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+                        <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+                    </svg>
+                </button>
+                
+                <div class="status-container">
+                    <div id="status" class="status">Ready to listen</div>
+                    <div id="confidence" class="confidence"></div>
+                </div>
+            </div>
+            
+            <div class="transcript-container">
+                <h3>Voice Input:</h3>
+                <div id="transcript" class="transcript">Say something...</div>
+            </div>
+            
+            <div class="commands-container">
+                <h3>Available Commands:</h3>
+                <div class="commands-grid">
+                    <div class="command-category">
+                        <h4>Navigation</h4>
+                        <ul>
+                            <li>"Go to [website]"</li>
+                            <li>"Go back"</li>
+                            <li>"Go forward"</li>
+                            <li>"Refresh page"</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="command-category">
+                        <h4>Tab Management</h4>
+                        <ul>
+                            <li>"Open new tab" - Opens a new browser tab (may require popup permission)</li>
+                            <li>"Close tab" - Closes the current tab (limited by browser security)</li>
+                            <li>"next tab" - Instructions for switching to next tab (Ctrl+Tab)</li>
+                            <li>"previous tab" - Instructions for switching to previous tab (Ctrl+Shift+Tab)</li>
+                        </ul>
+                        <p><small><em>Note: Due to browser security restrictions, some tab operations may require manual keyboard shortcuts.</em></small></p>
+                    </div>
+                    
+                    <div class="command-category">
+                        <h4>Search</h4>
+                        <ul>
+                            <li>"Search for [query]"</li>
+                            <li>"Google [query]"</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="command-category">
+                        <h4>Page Actions</h4>
+                        <ul>
+                            <li>"Scroll up"</li>
+                            <li>"Scroll down"</li>
+                            <li>"Scroll to top"</li>
+                            <li>"Scroll to bottom"</li>
+                            <li>"Zoom in"</li>
+                            <li>"Zoom out"</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="log-container">
+                <h3>Command Log:</h3>
+                <div id="commandLog" class="command-log"></div>
+            </div>
+        </main>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>
