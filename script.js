@@ -1,14 +1,18 @@
 class VoiceCommandApp {
     constructor() {
         this.recognition = null;
+        this.synthesis = null;
         this.isListening = false;
+        this.isSpeaking = false;
+        this.voiceEnabled = true;
+        this.lastSpokenText = '';
         this.micButton = document.getElementById('micButton');
         this.status = document.getElementById('status');
         this.transcript = document.getElementById('transcript');
-        this.confidence = document.getElementById('confidence');
         this.commandLog = document.getElementById('commandLog');
         
         this.initializeSpeechRecognition();
+        this.initializeSpeechSynthesis();
         this.setupEventListeners();
         this.logCommand('System initialized', 'Voice Command App is ready to use', 'success');
     }
@@ -37,8 +41,44 @@ class VoiceCommandApp {
         this.recognition.onend = () => this.onRecognitionEnd();
     }
     
+    initializeSpeechSynthesis() {
+        if (!('speechSynthesis' in window)) {
+            this.showError('Speech synthesis not supported in this browser');
+            this.voiceEnabled = false;
+            return;
+        }
+        
+        this.synthesis = window.speechSynthesis;
+        
+        // Wait for voices to be loaded
+        if (this.synthesis.getVoices().length === 0) {
+            this.synthesis.addEventListener('voiceschanged', () => {
+                this.loadVoices();
+            });
+        } else {
+            this.loadVoices();
+        }
+    }
+    
+    loadVoices() {
+        this.voices = this.synthesis.getVoices();
+        // Prefer English voices
+        this.selectedVoice = this.voices.find(voice => 
+            voice.lang.startsWith('en') && voice.localService
+        ) || this.voices.find(voice => 
+            voice.lang.startsWith('en')
+        ) || this.voices[0];
+    }
+    
     setupEventListeners() {
         this.micButton.addEventListener('click', () => this.toggleListening());
+        
+        // Add voice button event listener
+        const voiceButton = document.getElementById('voiceButton');
+        if (voiceButton) {
+            voiceButton.addEventListener('click', () => this.toggleVoice());
+            this.updateVoiceButtonState();
+        }
         
         // Keyboard shortcut (Space bar to toggle)
         document.addEventListener('keydown', (event) => {
@@ -93,7 +133,6 @@ class VoiceCommandApp {
             
             if (event.results[i].isFinal) {
                 finalTranscript += transcript;
-                this.confidence.textContent = `Confidence: ${Math.round(confidence * 100)}%`;
             } else {
                 interimTranscript += transcript;
             }
@@ -226,6 +265,20 @@ class VoiceCommandApp {
                 executed = this.handleClickCommand(lowerCommand);
                 result = executed ? 'Click command executed' : 'Could not execute click command';
             }
+            // Voice control commands
+            else if (lowerCommand.includes('toggle voice') || lowerCommand.includes('voice on') || lowerCommand.includes('voice off')) {
+                executed = this.toggleVoice();
+                result = executed ? 'Voice feedback enabled' : 'Voice feedback disabled';
+            }
+            else if (lowerCommand.includes('stop speaking') || lowerCommand.includes('stop talking') || lowerCommand.includes('quiet')) {
+                this.stopSpeaking();
+                executed = true;
+                result = 'Speech stopped';
+            }
+            else if (lowerCommand.includes('repeat') || lowerCommand.includes('say again')) {
+                executed = this.repeatLastCommand();
+                result = executed ? 'Repeating last command' : 'No previous command to repeat';
+            }
             else {
                 result = 'Command not recognized. Please try again.';
             }
@@ -235,6 +288,13 @@ class VoiceCommandApp {
         } catch (error) {
             result = 'Error executing command: ' + error.message;
             this.logCommand(command, result, 'error');
+        }
+        
+        // Provide immediate voice feedback for command recognition
+        if (executed) {
+            this.speak('Command executed successfully');
+        } else {
+            this.speak('Command failed or not recognized');
         }
         
         setTimeout(() => {
@@ -621,6 +681,84 @@ class VoiceCommandApp {
         }, 3000);
     }
     
+    speak(text, priority = 'normal') {
+        if (!this.voiceEnabled || !this.synthesis || this.isSpeaking) {
+            return;
+        }
+        
+        // Cancel any ongoing speech for high priority messages
+        if (priority === 'high' && this.synthesis.speaking) {
+            this.synthesis.cancel();
+        }
+        
+        const utterance = new SpeechSynthesisUtterance(text);
+        
+        if (this.selectedVoice) {
+            utterance.voice = this.selectedVoice;
+        }
+        
+        utterance.rate = 1.0;
+        utterance.pitch = 1.0;
+        utterance.volume = 0.8;
+        
+        utterance.onstart = () => {
+            this.isSpeaking = true;
+        };
+        
+        utterance.onend = () => {
+            this.isSpeaking = false;
+        };
+        
+        utterance.onerror = (event) => {
+            console.error('Speech synthesis error:', event.error);
+            this.isSpeaking = false;
+        };
+        
+        this.synthesis.speak(utterance);
+        this.lastSpokenText = text;
+    }
+    
+    stopSpeaking() {
+        if (this.synthesis && this.synthesis.speaking) {
+            this.synthesis.cancel();
+            this.isSpeaking = false;
+        }
+    }
+    
+    repeatLastCommand() {
+        if (this.lastSpokenText) {
+            this.speak(this.lastSpokenText);
+            return true;
+        }
+        return false;
+    }
+    
+    toggleVoice() {
+        this.voiceEnabled = !this.voiceEnabled;
+        const status = this.voiceEnabled ? 'enabled' : 'disabled';
+        this.logCommand('Voice Toggle', `Voice feedback ${status}`, 'success');
+        
+        if (!this.voiceEnabled && this.isSpeaking) {
+            this.stopSpeaking();
+        }
+        
+        this.updateVoiceButtonState();
+        return this.voiceEnabled;
+    }
+    
+    updateVoiceButtonState() {
+        const voiceButton = document.getElementById('voiceButton');
+        if (voiceButton) {
+            if (this.voiceEnabled) {
+                voiceButton.classList.remove('disabled');
+                voiceButton.setAttribute('aria-label', 'Disable voice feedback');
+            } else {
+                voiceButton.classList.add('disabled');
+                voiceButton.setAttribute('aria-label', 'Enable voice feedback');
+            }
+        }
+    }
+    
     logCommand(command, result, type = 'info') {
         const logEntry = document.createElement('div');
         logEntry.className = `log-entry ${type}`;
@@ -637,6 +775,13 @@ class VoiceCommandApp {
         // Keep only the last 10 log entries
         while (this.commandLog.children.length > 10) {
             this.commandLog.removeChild(this.commandLog.lastChild);
+        }
+        
+        // Provide voice feedback for important events
+        if (type === 'success' && this.voiceEnabled) {
+            this.speak(result);
+        } else if (type === 'error' && this.voiceEnabled) {
+            this.speak(`Error: ${result}`, 'high');
         }
     }
 }
